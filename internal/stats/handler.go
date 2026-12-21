@@ -41,16 +41,25 @@ func Today(db *gorm.DB) gin.HandlerFunc {
 			Timezone: loc.String(),
 			Currency: restaurant.Currency,
 		}
+		// Scan resets its destination, so keep the totals apart from out.
+		var totals struct {
+			OrderCount     int64
+			CancelledCount int64
+			SalesCents     int64
+		}
 		err = db.Model(&models.Order{}).
 			Select(`COUNT(*) FILTER (WHERE status <> 'CANCELLED') AS order_count,
 				COUNT(*) FILTER (WHERE status = 'CANCELLED') AS cancelled_count,
 				COALESCE(SUM(total_cents) FILTER (WHERE status <> 'CANCELLED'), 0) AS sales_cents`).
 			Where("restaurant_id = ? AND created_at >= ? AND created_at < ?", restaurant.ID, start, start.AddDate(0, 0, 1)).
-			Scan(&out).Error
+			Scan(&totals).Error
 		if err != nil {
 			resp.InternalError(c)
 			return
 		}
+		out.OrderCount = totals.OrderCount
+		out.CancelledCount = totals.CancelledCount
+		out.SalesCents = totals.SalesCents
 		resp.Success(c, 200, out)
 	}
 }
