@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -28,7 +29,11 @@ type Config struct {
 
 	RateLimitPublic int
 	RateLimitAdmin  int
-	SessionTTLHours int
+	// RateLimitPublicIP caps all diner traffic from one address.
+	RateLimitPublicIP int
+	TrustedProxies    []string
+	MetricsToken      string
+	SessionTTLHours   int
 
 	R2AccountID       string
 	R2AccessKeyID     string
@@ -61,6 +66,10 @@ func Load() (*Config, error) {
 		RateLimitAdmin:  getEnvInt("RATE_LIMIT_ADMIN", 120),
 		SessionTTLHours: getEnvInt("SESSION_TTL_HOURS", 8),
 
+		RateLimitPublicIP: getEnvInt("RATE_LIMIT_PUBLIC_IP", 600),
+		TrustedProxies:    splitList(os.Getenv("TRUSTED_PROXIES")),
+		MetricsToken:      os.Getenv("METRICS_TOKEN"),
+
 		R2AccountID:       getEnv("R2_ACCOUNT_ID", ""),
 		R2AccessKeyID:     getEnv("R2_ACCESS_KEY_ID", ""),
 		R2SecretAccessKey: getEnv("R2_SECRET_ACCESS_KEY", ""),
@@ -89,6 +98,16 @@ func Load() (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func splitList(val string) []string {
+	var out []string
+	for _, part := range strings.Split(val, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 func getEnv(key, fallback string) string {

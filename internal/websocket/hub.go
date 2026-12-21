@@ -67,7 +67,7 @@ func (h *Hub) BroadcastToSession(sessionToken string, message *Message) {
 		case client.send <- message:
 		default:
 			// Buffer full, drop message and assume client is dead or stuck
-			log.Printf("WebSocket: buffer full for client in session %s, dropping message", sessionToken)
+			log.Print("WebSocket: client buffer full, dropping message")
 		}
 	}
 }

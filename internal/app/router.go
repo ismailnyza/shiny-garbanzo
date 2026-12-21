@@ -2,11 +2,13 @@ package app
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/ismael/qr-restaurant/internal/audit"
 	"github.com/ismael/qr-restaurant/internal/auth"
 	"github.com/ismael/qr-restaurant/internal/menu"
@@ -17,6 +19,7 @@ import (
 	"github.com/ismael/qr-restaurant/internal/shared/config"
 	"github.com/ismael/qr-restaurant/internal/shared/metrics"
 	"github.com/ismael/qr-restaurant/internal/staff"
+	"github.com/ismael/qr-restaurant/internal/stats"
 	"github.com/ismael/qr-restaurant/internal/table"
 	"github.com/ismael/qr-restaurant/internal/theme"
 	"github.com/ismael/qr-restaurant/internal/upload"
@@ -61,6 +64,10 @@ func NewRouter(cfg *config.Config, db *gorm.DB, storageClient *storage.Client) *
 	uploadHandler := upload.NewHandler(storageClient, cfg)
 
 	r := gin.New()
+	// Trust X-Forwarded-For only from listed proxies; by default, from nobody.
+	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatalf("invalid TRUSTED_PROXIES: %v", err)
+	}
 	r.Use(middleware.RequestID())
 	r.Use(middleware.Recovery())
 	r.Use(metrics.Middleware())
@@ -93,12 +100,13 @@ func NewRouter(cfg *config.Config, db *gorm.DB, storageClient *storage.Client) *
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "db": "ok"})
 	})
-	r.GET("/metrics", func(c *gin.Context) {
+	r.GET("/metrics", middleware.MetricsAuth(cfg.MetricsToken, cfg.AppEnv), func(c *gin.Context) {
 		sqlDB, _ := db.DB()
 		metrics.Handler(sqlDB)(c)
 	})
 
 	r.GET("/ws/sessions/:sessionToken", wsHandler.ServeWS)
+	r.GET("/ws/restaurants/:restaurantId", middleware.RateLimiter(cfg.RateLimitAdmin), wsHandler.ServeStaffWS(cfg.JWTSecret))
 
 	v1 := r.Group("/api/v1")
 	authG := v1.Group("/auth", middleware.RateLimiter(cfg.RateLimitPublic))
@@ -113,7 +121,7 @@ func NewRouter(cfg *config.Config, db *gorm.DB, storageClient *storage.Client) *
 		admin.POST("", middleware.RequireRole("OWNER"), restaurantHandler.Create)
 		admin.GET("", middleware.RequireRole("OWNER"), restaurantHandler.ListOwned)
 
-		rGroup := admin.Group("/:restaurantId", middleware.RestaurantAccess())
+		rGroup := admin.Group("/:restaurantId", middleware.ValidUUIDs(), middleware.RestaurantAccess())
 		{
 			rGroup.GET("", restaurantHandler.Get)
 			rGroup.PATCH("", middleware.RequireRole("OWNER"), restaurantHandler.Update)
@@ -150,6 +158,8 @@ func NewRouter(cfg *config.Config, db *gorm.DB, storageClient *storage.Client) *
 			rGroup.POST("/sessions/:sid/close", sessionHandler.Close)
 			rGroup.PATCH("/sessions/:sid/payment", sessionHandler.UpdatePayment)
 
+			rGroup.GET("/stats/today", middleware.RequireRole("OWNER"), stats.Today(db))
+
 			rGroup.GET("/orders", orderHandler.ListAdmin)
 			rGroup.GET("/orders/:oid", orderHandler.GetAdmin)
 			rGroup.PATCH("/orders/:oid/status", orderHandler.UpdateStatus)
@@ -158,13 +168,18 @@ func NewRouter(cfg *config.Config, db *gorm.DB, storageClient *storage.Client) *
 
 	v1.POST("/upload/image", middleware.RateLimiter(cfg.RateLimitAdmin), middleware.Auth(), middleware.RequireRole("OWNER"), uploadHandler.UploadImage)
 
-	pub := v1.Group("/public", middleware.RateLimiter(cfg.RateLimitPublic))
+	publicIPLimit := cfg.RateLimitPublicIP
+	if publicIPLimit <= 0 {
+		publicIPLimit = cfg.RateLimitPublic * 10
+	}
+	pub := v1.Group("/public", middleware.RateLimiter(publicIPLimit))
 	{
 		pub.GET("/scan", sessionHandler.Scan)
-		pub.GET("/sessions/:sessionToken", sessionHandler.GetPublic)
-		pub.GET("/sessions/:sessionToken/menu", menuHandler.GetPublicMenu)
-		pub.POST("/sessions/:sessionToken/orders", orderHandler.PlaceOrder)
-		pub.GET("/sessions/:sessionToken/orders", orderHandler.ListCustomerOrders)
+		diner := pub.Group("/sessions/:sessionToken", middleware.SessionRateLimiter(cfg.RateLimitPublic))
+		diner.GET("", sessionHandler.GetPublic)
+		diner.GET("/menu", menuHandler.GetPublicMenu)
+		diner.POST("/orders", orderHandler.PlaceOrder)
+		diner.GET("/orders", orderHandler.ListCustomerOrders)
 	}
 
 	return r
@@ -174,13 +189,22 @@ type orderBroadcaster struct {
 	hub *websocket.Hub
 }
 
-func (b *orderBroadcaster) BroadcastOrderUpdate(sessionToken string, orderResp *order.OrderResponse) {
+func (b *orderBroadcaster) BroadcastNewOrder(restaurantID uuid.UUID, orderResp *order.OrderResponse) {
+	b.send(websocket.RestaurantChannel(restaurantID), "order_created", orderResp)
+}
+
+func (b *orderBroadcaster) BroadcastOrderUpdate(restaurantID uuid.UUID, sessionToken string, orderResp *order.OrderResponse) {
+	b.send(sessionToken, "order_updated", orderResp)
+	b.send(websocket.RestaurantChannel(restaurantID), "order_updated", orderResp)
+}
+
+func (b *orderBroadcaster) send(channel, event string, orderResp *order.OrderResponse) {
 	if b.hub == nil {
 		return
 	}
-	data, _ := json.Marshal(orderResp)
-	b.hub.BroadcastToSession(sessionToken, &websocket.Message{
-		Type: "order_updated",
-		Data: json.RawMessage(data),
-	})
+	data, err := json.Marshal(orderResp)
+	if err != nil {
+		return
+	}
+	b.hub.BroadcastToSession(channel, &websocket.Message{Type: event, Data: data})
 }

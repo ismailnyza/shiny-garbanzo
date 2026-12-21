@@ -8,6 +8,7 @@ import (
 	apperrors "github.com/ismael/qr-restaurant/internal/shared/errors"
 	"github.com/ismael/qr-restaurant/internal/shared/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type TableRepository interface {
@@ -96,7 +97,7 @@ func (s *service) Scan(db *gorm.DB, qrToken string) (*ScanResponse, error) {
 	err = db.Transaction(func(tx *gorm.DB) error {
 		// Lock the table row
 		var t models.Table
-		if err := tx.Set("gorm:query_option", "FOR UPDATE").First(&t, "id = ?", table.ID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&t, "id = ?", table.ID).Error; err != nil {
 			return err
 		}
 
@@ -162,8 +163,9 @@ func (s *service) buildScanResponse(session *models.Session, table *models.Table
 	return &ScanResponse{
 		SessionToken: session.SessionToken,
 		Restaurant: RestaurantRef{
-			Name: restaurant.Name,
-			Slug: restaurant.Slug,
+			Name:     restaurant.Name,
+			Slug:     restaurant.Slug,
+			Currency: restaurant.Currency,
 		},
 		TableCode: table.TableCode,
 		Theme:     *theme,

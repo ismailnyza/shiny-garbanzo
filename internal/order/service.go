@@ -15,6 +15,7 @@ import (
 	"github.com/ismael/qr-restaurant/internal/shared/modifiers"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // SessionRepository provides session lookups for order placement.
@@ -41,7 +42,8 @@ var validTransitions = map[string][]string{
 
 // OrderStatusBroadcaster is called when an order status changes (for WebSocket updates)
 type OrderStatusBroadcaster interface {
-	BroadcastOrderUpdate(sessionToken string, order *OrderResponse)
+	BroadcastNewOrder(restaurantID uuid.UUID, order *OrderResponse)
+	BroadcastOrderUpdate(restaurantID uuid.UUID, sessionToken string, order *OrderResponse)
 }
 
 type Service interface {
@@ -154,7 +156,7 @@ func (s *service) PlaceOrder(sessionToken uuid.UUID, req *PlaceOrderRequest) (*O
 	err = db.Transaction(func(tx *gorm.DB) error {
 		// Lock session row
 		var sess models.Session
-		if err := tx.Set("gorm:query_option", "FOR UPDATE").First(&sess, "id = ?", session.ID).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&sess, "id = ?", session.ID).Error; err != nil {
 			return err
 		}
 		if sess.Status != "ACTIVE" {
@@ -218,6 +220,9 @@ func (s *service) PlaceOrder(sessionToken uuid.UUID, req *PlaceOrderRequest) (*O
 
 	resp := orderToResponse(loadedOrder)
 	metrics.Default.IncOrderSuccess()
+	if s.broadcaster != nil {
+		s.broadcaster.BroadcastNewOrder(session.RestaurantID, resp)
+	}
 	return resp, nil
 }
 
@@ -289,7 +294,7 @@ func (s *service) ListAdminOrders(restaurantID uuid.UUID, status, sessionIDStr, 
 		responses[i] = AdminOrderListResponse{
 			ID:         o.ID,
 			SessionID:  o.SessionID,
-			TableCode:  "",
+			TableCode:  tableCode(&o),
 			Status:     o.Status,
 			TotalCents: o.TotalCents,
 			Notes:      o.Notes,
@@ -359,7 +364,7 @@ func (s *service) UpdateStatus(restaurantID, orderID uuid.UUID, status string) (
 		if err == nil {
 			updatedOrder, _ := s.repo.FindByID(orderID)
 			orderResp := orderToResponse(updatedOrder)
-			s.broadcaster.BroadcastOrderUpdate(session.SessionToken.String(), orderResp)
+			s.broadcaster.BroadcastOrderUpdate(restaurantID, session.SessionToken.String(), orderResp)
 		}
 	}
 
@@ -403,6 +408,7 @@ func orderToResponse(o *models.Order) *OrderResponse {
 	return &OrderResponse{
 		ID:             o.ID,
 		SessionID:      o.SessionID,
+		TableCode:      tableCode(o),
 		IdempotencyKey: o.IdempotencyKey,
 		Status:         o.Status,
 		TotalCents:     o.TotalCents,
@@ -410,4 +416,11 @@ func orderToResponse(o *models.Order) *OrderResponse {
 		CreatedAt:      o.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		Items:          items,
 	}
+}
+
+func tableCode(o *models.Order) string {
+	if o == nil || o.Session == nil {
+		return ""
+	}
+	return o.Session.Table.TableCode
 }

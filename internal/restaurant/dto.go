@@ -1,6 +1,10 @@
 package restaurant
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type CreateRequest struct {
 	Name        string  `json:"name"        binding:"required,min=1,max=255"`
@@ -8,6 +12,8 @@ type CreateRequest struct {
 	Description *string `json:"description" binding:"omitempty,max=1000"`
 	Address     *string `json:"address"     binding:"omitempty,max=500"`
 	Phone       *string `json:"phone"       binding:"omitempty,max=50"`
+	Currency    string  `json:"currency"    binding:"omitempty,len=3,alpha,uppercase"`
+	Timezone    string  `json:"timezone"    binding:"omitempty,max=64"`
 }
 
 type UpdateRequest struct {
@@ -16,20 +22,26 @@ type UpdateRequest struct {
 	Address     *string `json:"address"     binding:"omitempty,max=500"`
 	Phone       *string `json:"phone"       binding:"omitempty,max=50"`
 	IsActive    *bool   `json:"is_active"`
+	Currency    *string `json:"currency"    binding:"omitempty,len=3,alpha,uppercase"`
+	Timezone    *string `json:"timezone"    binding:"omitempty,max=64"`
 }
 
 type Response struct {
-	ID          uuid.UUID `json:"id"`
-	OwnerID     uuid.UUID `json:"owner_id"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"`
-	Description *string   `json:"description"`
-	Address     *string   `json:"address"`
-	Phone       *string   `json:"phone"`
-	IsActive    bool      `json:"is_active"`
-	CreatedAt   string    `json:"created_at"`
-	UpdatedAt   string    `json:"updated_at"`
-	Theme       *ThemeRef `json:"theme,omitempty"`
+	ID          uuid.UUID  `json:"id"`
+	OwnerID     uuid.UUID  `json:"owner_id"`
+	Name        string     `json:"name"`
+	Slug        string     `json:"slug"`
+	Description *string    `json:"description"`
+	Address     *string    `json:"address"`
+	Phone       *string    `json:"phone"`
+	IsActive    bool       `json:"is_active"`
+	Currency    string     `json:"currency"`
+	Timezone    string     `json:"timezone"`
+	Plan        string     `json:"plan"`
+	PaidUntil   *time.Time `json:"paid_until"`
+	CreatedAt   string     `json:"created_at"`
+	UpdatedAt   string     `json:"updated_at"`
+	Theme       *ThemeRef  `json:"theme,omitempty"`
 }
 
 type ThemeRef struct {

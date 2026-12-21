@@ -5,15 +5,16 @@ import (
 )
 
 type ScanResponse struct {
-	SessionToken uuid.UUID          `json:"session_token"`
-	Restaurant   RestaurantRef      `json:"restaurant"`
-	TableCode    string             `json:"table_code"`
-	Theme        ThemeRef           `json:"theme"`
+	SessionToken uuid.UUID     `json:"session_token"`
+	Restaurant   RestaurantRef `json:"restaurant"`
+	TableCode    string        `json:"table_code"`
+	Theme        ThemeRef      `json:"theme"`
 }
 
 type RestaurantRef struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"`
+	Name     string `json:"name"`
+	Slug     string `json:"slug"`
+	Currency string `json:"currency"`
 }
 
 type ThemeRef struct {
@@ -33,25 +34,25 @@ type PublicSessionResponse struct {
 }
 
 type AdminSessionListResponse struct {
-	ID                uuid.UUID  `json:"id"`
-	TableID           uuid.UUID  `json:"table_id"`
-	TableCode         string     `json:"table_code"`
-	SessionToken      uuid.UUID  `json:"session_token"`
-	Status            string     `json:"status"`
-	StartedAt         string     `json:"started_at"`
-	ClosedAt          *string    `json:"closed_at"`
-	OrderCount        int        `json:"order_count"`
-	PendingOrderCount int        `json:"pending_order_count"`
+	ID                uuid.UUID `json:"id"`
+	TableID           uuid.UUID `json:"table_id"`
+	TableCode         string    `json:"table_code"`
+	SessionToken      uuid.UUID `json:"session_token"`
+	Status            string    `json:"status"`
+	StartedAt         string    `json:"started_at"`
+	ClosedAt          *string   `json:"closed_at"`
+	OrderCount        int       `json:"order_count"`
+	PendingOrderCount int       `json:"pending_order_count"`
 }
 
 type AdminSessionDetailResponse struct {
-	ID           uuid.UUID       `json:"id"`
-	TableCode    string          `json:"table_code"`
-	SessionToken uuid.UUID       `json:"session_token"`
-	Status       string          `json:"status"`
-	StartedAt    string          `json:"started_at"`
-	ClosedAt     *string         `json:"closed_at"`
-	Orders       []OrderSummary  `json:"orders"`
+	ID           uuid.UUID      `json:"id"`
+	TableCode    string         `json:"table_code"`
+	SessionToken uuid.UUID      `json:"session_token"`
+	Status       string         `json:"status"`
+	StartedAt    string         `json:"started_at"`
+	ClosedAt     *string        `json:"closed_at"`
+	Orders       []OrderSummary `json:"orders"`
 }
 
 type OrderSummary struct {
@@ -63,9 +64,9 @@ type OrderSummary struct {
 }
 
 type OrderItemSummary struct {
-	NameSnapshot      string `json:"name_snapshot"`
+	NameSnapshot       string `json:"name_snapshot"`
 	PriceCentsSnapshot int    `json:"price_cents_snapshot"`
-	Quantity          int    `json:"quantity"`
+	Quantity           int    `json:"quantity"`
 }
 
 type CloseSessionRequest struct {

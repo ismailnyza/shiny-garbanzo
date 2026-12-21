@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
-	"github.com/ismael/qr-restaurant/internal/shared/models"
 	apperrors "github.com/ismael/qr-restaurant/internal/shared/errors"
+	"github.com/ismael/qr-restaurant/internal/shared/models"
 	"gorm.io/gorm"
 )
 
@@ -21,11 +22,11 @@ type Service interface {
 }
 
 type service struct {
-	repo        Repository
-	userRepo    UserRepository
-	staffRepo   StaffRepository
-	themeRepo   ThemeRepository
-	bcryptCost  int
+	repo       Repository
+	userRepo   UserRepository
+	staffRepo  StaffRepository
+	themeRepo  ThemeRepository
+	bcryptCost int
 }
 
 // UserRepository is the subset of auth repo needed for staff creation.
@@ -75,6 +76,12 @@ func (s *service) Create(req *CreateRequest, ownerID uuid.UUID) (*Response, erro
 		slug = generateSlug(req.Name)
 	}
 
+	if req.Timezone != "" {
+		if err := validateTimezone(req.Timezone); err != nil {
+			return nil, err
+		}
+	}
+
 	// Ensure unique slug by appending -N on conflict
 	baseSlug := slug
 	for counter := 1; ; counter++ {
@@ -99,6 +106,8 @@ func (s *service) Create(req *CreateRequest, ownerID uuid.UUID) (*Response, erro
 		Address:     req.Address,
 		Phone:       req.Phone,
 		IsActive:    true,
+		Currency:    req.Currency,
+		Timezone:    req.Timezone,
 	}
 
 	if err := s.repo.Create(restaurant); err != nil {
@@ -165,6 +174,16 @@ func (s *service) Update(id uuid.UUID, req *UpdateRequest) (*Response, error) {
 		restaurant.IsActive = *req.IsActive
 	}
 
+	if req.Currency != nil {
+		restaurant.Currency = *req.Currency
+	}
+	if req.Timezone != nil {
+		if err := validateTimezone(*req.Timezone); err != nil {
+			return nil, err
+		}
+		restaurant.Timezone = *req.Timezone
+	}
+
 	if err := s.repo.Update(restaurant); err != nil {
 		return nil, apperrors.NewInternal(err)
 	}
@@ -189,6 +208,10 @@ func toResponse(r *models.Restaurant) *Response {
 		Address:     r.Address,
 		Phone:       r.Phone,
 		IsActive:    r.IsActive,
+		Currency:    r.Currency,
+		Timezone:    r.Timezone,
+		Plan:        r.Plan,
+		PaidUntil:   r.PaidUntil,
 		CreatedAt:   r.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		UpdatedAt:   r.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
@@ -203,4 +226,12 @@ func toResponse(r *models.Restaurant) *Response {
 		}
 	}
 	return resp
+}
+
+// validateTimezone accepts IANA names such as "Asia/Dubai".
+func validateTimezone(name string) error {
+	if _, err := time.LoadLocation(name); err != nil || name == "" || name == "Local" {
+		return apperrors.NewValidation("Invalid timezone", "Use an IANA name such as Asia/Colombo")
+	}
+	return nil
 }

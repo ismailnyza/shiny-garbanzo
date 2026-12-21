@@ -94,7 +94,7 @@ func (r *repository) CountOrdersBySession(sessionID uuid.UUID) (int, int, error)
 
 	var pending int64
 	if err := r.db.Model(&models.Order{}).
-		Where("session_id = ? AND status IN ('PENDING','ACCEPTED')", sessionID).
+		Where("session_id = ? AND status IN ('PENDING','ACCEPTED','PREPARING')", sessionID).
 		Count(&pending).Error; err != nil {
 		return int(total), 0, err
 	}

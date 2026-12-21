@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/ismael/qr-restaurant/internal/app"
 	"github.com/ismael/qr-restaurant/internal/shared/config"
