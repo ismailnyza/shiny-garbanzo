@@ -18,6 +18,7 @@
                 "required": true,
                 "min_selected": 1,
                 "max_selected": 1,
+                "selection_strategy": "SINGLE_SELECT",
                 "options": [
                   { "id": "regular", "name": "Regular", "price_delta": 0 },
                   { "id": "large", "name": "Large", "price_delta": 20000 }
