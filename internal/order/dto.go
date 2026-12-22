@@ -21,14 +21,15 @@ type UpdateStatusRequest struct {
 }
 
 type OrderResponse struct {
-	ID             uuid.UUID          `json:"id"`
-	SessionID      uuid.UUID          `json:"session_id"`
-	IdempotencyKey *string            `json:"idempotency_key,omitempty"`
-	Status         string             `json:"status"`
-	TotalCents     int                `json:"total_cents"`
-	Notes          *string            `json:"notes"`
-	CreatedAt      string             `json:"created_at"`
-	Items          []OrderItemResp    `json:"items"`
+	ID             uuid.UUID       `json:"id"`
+	SessionID      uuid.UUID       `json:"session_id"`
+	TableCode      string          `json:"table_code"`
+	IdempotencyKey *string         `json:"idempotency_key,omitempty"`
+	Status         string          `json:"status"`
+	TotalCents     int             `json:"total_cents"`
+	Notes          *string         `json:"notes"`
+	CreatedAt      string          `json:"created_at"`
+	Items          []OrderItemResp `json:"items"`
 }
 
 type OrderItemResp struct {
@@ -39,14 +40,14 @@ type OrderItemResp struct {
 }
 
 type AdminOrderListResponse struct {
-	ID         uuid.UUID          `json:"id"`
-	SessionID  uuid.UUID          `json:"session_id"`
-	TableCode  string             `json:"table_code"`
-	Status     string             `json:"status"`
-	TotalCents int                `json:"total_cents"`
-	Notes      *string            `json:"notes"`
-	CreatedAt  string             `json:"created_at"`
-	Items      []OrderItemResp    `json:"items"`
+	ID         uuid.UUID       `json:"id"`
+	SessionID  uuid.UUID       `json:"session_id"`
+	TableCode  string          `json:"table_code"`
+	Status     string          `json:"status"`
+	TotalCents int             `json:"total_cents"`
+	Notes      *string         `json:"notes"`
+	CreatedAt  string          `json:"created_at"`
+	Items      []OrderItemResp `json:"items"`
 }
 
 type StatusUpdateResponse struct {

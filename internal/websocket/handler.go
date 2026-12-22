@@ -69,17 +69,22 @@ func (h *Handler) ServeWS(c *gin.Context) {
 		return
 	}
 
+	h.attach(conn, sessionToken)
+}
+
+func (h *Handler) attach(conn *websocket.Conn, channel string) *Client {
 	client := &Client{
 		hub:          h.hub,
 		conn:         conn,
 		send:         make(chan *Message, 256),
-		sessionToken: sessionToken,
+		sessionToken: channel,
 	}
 
 	client.hub.Register(client)
 
 	go client.writePump()
 	go client.readPump()
+	return client
 }
 
 func (h *Handler) checkOrigin(r *http.Request) bool {

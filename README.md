@@ -4,7 +4,7 @@ Go/Gin backend for QR-based dine-in restaurant ordering. Owners manage restauran
 
 ## Requirements
 
-- Go `1.26.2`
+- Go `1.26.12`
 - PostgreSQL `15`
 - Optional: Docker and Docker Compose for local Postgres and container builds
 

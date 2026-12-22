@@ -87,6 +87,7 @@ func (s *service) List(restaurantID uuid.UUID) ([]StaffMemberResponse, error) {
 	responses := make([]StaffMemberResponse, len(staffList))
 	for i, s := range staffList {
 		responses[i] = StaffMemberResponse{
+			StaffID:   s.ID,
 			UserID:    s.User.ID,
 			Email:     s.User.Email,
 			CreatedAt: s.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),

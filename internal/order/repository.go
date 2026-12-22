@@ -37,7 +37,7 @@ func (r *repository) CreateOrder(tx *gorm.DB, order *models.Order) error {
 
 func (r *repository) FindByID(id uuid.UUID) (*models.Order, error) {
 	var order models.Order
-	err := r.db.Preload("Items").First(&order, "id = ?", id).Error
+	err := r.db.Preload("Items").Preload("Session.Table").First(&order, "id = ?", id).Error
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (r *repository) FindByID(id uuid.UUID) (*models.Order, error) {
 
 func (r *repository) FindBySessionAndIdempotencyKey(sessionID uuid.UUID, key string) (*models.Order, error) {
 	var order models.Order
-	err := r.db.Preload("Items").
+	err := r.db.Preload("Items").Preload("Session.Table").
 		Where("session_id = ? AND idempotency_key = ?", sessionID, key).
 		First(&order).Error
 	if err != nil {
@@ -57,7 +57,7 @@ func (r *repository) FindBySessionAndIdempotencyKey(sessionID uuid.UUID, key str
 
 func (r *repository) FindBySession(sessionID uuid.UUID) ([]models.Order, error) {
 	var orders []models.Order
-	err := r.db.Preload("Items").
+	err := r.db.Preload("Items").Preload("Session.Table").
 		Where("session_id = ?", sessionID).
 		Order("created_at DESC").
 		Find(&orders).Error
@@ -88,7 +88,7 @@ func (r *repository) FindByRestaurant(restaurantID uuid.UUID, status, sessionIDS
 		orderClause = sort
 	}
 
-	if err := query.Preload("Items").Offset(offset).Limit(perPage).Order(orderClause).Find(&orders).Error; err != nil {
+	if err := query.Preload("Items").Preload("Session.Table").Offset(offset).Limit(perPage).Order(orderClause).Find(&orders).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -121,7 +121,7 @@ func (r *repository) CountBySession(sessionID uuid.UUID) (int, int, error) {
 
 func (r *repository) FindOrdersBySession(sessionID uuid.UUID) ([]models.Order, error) {
 	var orders []models.Order
-	err := r.db.Preload("Items").
+	err := r.db.Preload("Items").Preload("Session.Table").
 		Where("session_id = ?", sessionID).
 		Order("created_at DESC").
 		Find(&orders).Error

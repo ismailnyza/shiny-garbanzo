@@ -21,14 +21,18 @@ type User struct {
 
 // Restaurant represents a restaurant owned by an OWNER user.
 type Restaurant struct {
-	ID          uuid.UUID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
-	OwnerID     uuid.UUID      `gorm:"type:uuid;not null"`
-	Name        string         `gorm:"not null"`
-	Slug        string         `gorm:"uniqueIndex;not null"`
-	Description *string        `gorm:"type:text"`
-	Address     *string        `gorm:"type:text"`
-	Phone       *string        `gorm:"type:text"`
-	IsActive    bool           `gorm:"not null;default:true"`
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	OwnerID     uuid.UUID `gorm:"type:uuid;not null"`
+	Name        string    `gorm:"not null"`
+	Slug        string    `gorm:"uniqueIndex;not null"`
+	Description *string   `gorm:"type:text"`
+	Address     *string   `gorm:"type:text"`
+	Phone       *string   `gorm:"type:text"`
+	IsActive    bool      `gorm:"not null;default:true"`
+	Currency    string    `gorm:"not null;default:'LKR'"`
+	Timezone    string    `gorm:"not null;default:'Asia/Colombo'"`
+	Plan        string    `gorm:"not null;default:'TRIAL'"`
+	PaidUntil   *time.Time
 	CreatedAt   time.Time      `gorm:"not null;default:now()"`
 	UpdatedAt   time.Time      `gorm:"not null;default:now()"`
 	DeletedAt   gorm.DeletedAt `gorm:"index"`
@@ -136,7 +140,8 @@ type Order struct {
 	CreatedAt      time.Time `gorm:"not null;default:now()"`
 	UpdatedAt      time.Time `gorm:"not null;default:now()"`
 
-	Items []OrderItem `gorm:"foreignKey:OrderID"`
+	Items   []OrderItem `gorm:"foreignKey:OrderID"`
+	Session *Session    `gorm:"foreignKey:SessionID"`
 }
 
 // OrderItem is a snapshot of a menu item at time of ordering.

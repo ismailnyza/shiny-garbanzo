@@ -94,3 +94,13 @@ If the app starts but behaves incorrectly:
 2. Check recent structured logs by `request_id`.
 3. Check `/metrics` for elevated `panic_total`, `rate_limit_rejections_total`, 5xx status counts, DB pool saturation, or WebSocket spikes.
 4. Roll back to the previous image if user ordering is affected.
+
+## Pilot settings
+
+- Set `TRUSTED_PROXIES` to your reverse proxy's IP or CIDR, or all visitors share one rate limit.
+- Set `METRICS_TOKEN` to read `/metrics` in production.
+- Billing is manual. After a bank transfer, record it in SQL:
+  `UPDATE restaurants SET plan = 'ORDERS', paid_until = '<date>' WHERE slug = '<slug>';`
+  Nothing is switched off automatically when `paid_until` passes.
+- Kitchen screens connect to `/ws/restaurants/:restaurantId` with
+  `new WebSocket(url, ["bearer", accessToken])` and should re-fetch open orders after reconnecting.
