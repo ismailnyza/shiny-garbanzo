@@ -1,0 +1,37 @@
+{
+  "name": "Example Cafe",
+  "currency": "LKR",
+  "timezone": "Asia/Colombo",
+  "tables": ["T1", "T2", "T3"],
+  "categories": [
+    {
+      "name": "Drinks",
+      "items": [
+        {
+          "name": "Iced Coffee",
+          "price": 750,
+          "options_config": {
+            "modifier_groups": [
+              {
+                "id": "size",
+                "name": "Size",
+                "required": true,
+                "min_selected": 1,
+                "max_selected": 1,
+                "options": [
+                  { "id": "regular", "name": "Regular", "price_delta": 0 },
+                  { "id": "large", "name": "Large", "price_delta": 20000 }
+                ]
+              }
+            ]
+          }
+        },
+        { "name": "Fresh Lime Juice", "price": 600 }
+      ]
+    },
+    {
+      "name": "Food",
+      "items": [{ "name": "Chicken Kottu", "description": "Chopped roti, egg and vegetables", "price": 1450 }]
+    }
+  ]
+}

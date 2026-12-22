@@ -6,3 +6,4 @@ bin
 tmp
 .env
 *.log
+web/

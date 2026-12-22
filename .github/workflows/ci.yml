@@ -42,3 +42,44 @@ jobs:
           govulncheck ./...
       - name: Docker build
         run: docker build -t qr-restaurant:ci .
+
+  web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: qr_restaurant
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build web
+        working-directory: web
+        run: npm ci && npm run build && npx playwright install --with-deps chromium
+      - name: End-to-end order
+        env:
+          FRONTEND_BASE_URL: http://localhost:3000
+          JWT_SECRET: ci-only-secret-0123456789abcdef012345
+        run: |
+          go build -o /tmp/server ./cmd/server
+          /tmp/server > /tmp/server.log 2>&1 &
+          (cd web && npx vite preview > /tmp/web.log 2>&1 &)
+          timeout 60 sh -c 'until curl -sf localhost:8080/api/v1/health && curl -sf localhost:3000; do sleep 1; done' > /dev/null
+          (cd web && npm run e2e) || { cat /tmp/server.log /tmp/web.log; exit 1; }

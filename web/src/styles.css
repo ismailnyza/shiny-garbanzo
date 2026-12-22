@@ -1,0 +1,32 @@
+:root { --accent: #c2410c; font-family: system-ui, sans-serif; color: #1c1917; background: #fafaf9; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.4rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.25rem 0; color: #57534e; font-size: 0.9rem; }
+header { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
+.center { max-width: 24rem; margin: 4rem auto; padding: 1rem; text-align: center; }
+.diner { max-width: 34rem; margin: 0 auto; padding: 1rem 1rem 6rem; }
+.kitchen { padding: 1rem; }
+.grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); margin-top: 1rem; align-items: start; }
+.card { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px; padding: 0.75rem; margin-bottom: 0.5rem; }
+.card h2 { margin-top: 0; }
+.pending { border: 2px solid var(--accent); }
+.ready { border: 2px solid #15803d; }
+.row { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; margin: 0.25rem 0; }
+.grow { flex: 1; text-align: left; }
+img { width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: 8px; }
+ul { padding-left: 1rem; }
+.note { background: #fef9c3; padding: 0.4rem; border-radius: 6px; }
+button, .bar { min-height: 2.75rem; min-width: 2.75rem; padding: 0.5rem 1rem; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.quiet { background: #e7e5e4; color: #1c1917; margin-right: 0.25rem; }
+.wide { width: 100%; margin-top: 0.5rem; }
+input[type='email'], input[type='password'], textarea { width: 100%; padding: 0.7rem; margin-top: 0.5rem; border: 1px solid #d6d3d1; border-radius: 8px; font: inherit; }
+.bar { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; max-width: 32rem; margin: 0 auto; text-align: center; text-decoration: none; }
+.sheet { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 1; }
+.sheet > div { background: #fff; width: 100%; max-width: 34rem; max-height: 85vh; overflow: auto; border-radius: 16px 16px 0 0; padding: 1rem; }
+fieldset { border: 0; padding: 0; margin: 0.75rem 0; }
+label { display: flex; gap: 0.6rem; align-items: center; min-height: 2.5rem; }
+.error { color: #b91c1c; }
+.grow > strong, .grow > span { display: block; }
