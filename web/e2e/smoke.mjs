@@ -23,6 +23,7 @@ try {
   await diner.getByLabel('Large').check()
   await diner.getByRole('button', { name: 'Add to order' }).click()
   await diner.getByRole('button', { name: 'Add Chicken Kottu' }).click()
+  await diner.getByRole('button', { name: /View order/ }).click()
   await diner.getByRole('button', { name: /Place order/ }).click()
   await diner.getByText('Sent to the kitchen').waitFor()
 
@@ -30,12 +31,12 @@ try {
   await kitchen.getByText('Table T1').waitFor({ timeout: 8000 })
   await kitchen.getByText('1× Iced Coffee').waitFor()
   await kitchen.getByText('Large').waitFor()
-  await kitchen.getByText('Today: 1 orders').waitFor()
+  await kitchen.locator('.stat', { hasText: 'Orders today' }).getByText('1', { exact: true }).waitFor()
   await kitchen.getByRole('button', { name: 'Accept' }).click()
   await diner.getByText('Accepted').waitFor({ timeout: 8000 })
   await kitchen.getByRole('button', { name: 'Start preparing' }).click()
-  await kitchen.getByRole('button', { name: 'Ready' }).click()
-  await kitchen.getByRole('button', { name: 'Served' }).click()
+  await kitchen.getByRole('button', { name: 'Mark ready' }).click()
+  await kitchen.getByRole('button', { name: 'Mark served' }).click()
   await kitchen.getByText('No open orders.').waitFor()
 
   kitchen.once('dialog', (d) => d.accept())

@@ -10,8 +10,15 @@ const OPEN = ['PENDING', 'ACCEPTED', 'PREPARING', 'READY'] as const
 const NEXT: Partial<Record<Order['status'], { status: Order['status']; label: string }>> = {
   PENDING: { status: 'ACCEPTED', label: 'Accept' },
   ACCEPTED: { status: 'PREPARING', label: 'Start preparing' },
-  PREPARING: { status: 'READY', label: 'Ready' },
-  READY: { status: 'COMPLETED', label: 'Served' },
+  PREPARING: { status: 'READY', label: 'Mark ready' },
+  READY: { status: 'COMPLETED', label: 'Mark served' },
+}
+
+const STATE: Partial<Record<Order['status'], string>> = {
+  PENDING: 'New order',
+  ACCEPTED: 'Accepted',
+  PREPARING: 'Preparing',
+  READY: 'Ready to serve',
 }
 
 function load(key: string) {
@@ -72,7 +79,7 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
   const [error, setError] = useState('')
   return (
     <form
-      className="center card"
+      className="center"
       onSubmit={(e) => {
         e.preventDefault()
         api<{ access_token: string }>('/auth/login', { method: 'POST', body: { email, password } })
@@ -101,7 +108,7 @@ function PickRestaurant({ token, onPick, onLogout }: { token: string; onPick: (i
       })
   }, [token, onLogout])
   return (
-    <main className="center card">
+    <main className="center">
       <h1>Choose a restaurant</h1>
       {error && <p className="error">{error}</p>}
       {list?.map((r) => (
@@ -128,7 +135,6 @@ function Board({ token, restaurantId, onLogout }: { token: string; restaurantId:
   const [orders, setOrders] = useState<Order[]>([])
   const [tables, setTables] = useState<Session[]>([])
   const [today, setToday] = useState<Today>()
-  const [currency, setCurrency] = useState('LKR')
   const [error, setError] = useState('')
   const [sound, setSound] = useState(false)
   const audio = useRef<AudioContext>()
@@ -155,12 +161,6 @@ function Board({ token, restaurantId, onLogout }: { token: string; restaurantId:
     } catch (e) {
       fail(e as ApiError)
     }
-  }, [base, token, fail])
-
-  useEffect(() => {
-    api<Restaurant>(base, { token })
-      .then((r) => setCurrency(r.currency))
-      .catch(fail)
   }, [base, token, fail])
 
   useEffect(() => {
@@ -195,34 +195,44 @@ function Board({ token, restaurantId, onLogout }: { token: string; restaurantId:
       <header>
         <h1>Orders</h1>
         {today && (
-          <span>
-            Today: {today.order_count} orders · {money(today.sales_cents, today.currency)}
-          </span>
+          <>
+            <div className="stat num">
+              <strong>{today.order_count}</strong>
+              <span>Orders today</span>
+            </div>
+            <div className="stat num">
+              <strong>{money(today.sales_cents, today.currency)}</strong>
+              <span>Sales today</span>
+            </div>
+          </>
         )}
-        <button
-          className="quiet"
-          onClick={() => {
-            // Browsers only allow audio after a tap.
-            audio.current = sound ? undefined : new AudioContext()
-            if (audio.current) beep(audio.current)
-            setSound(!sound)
-          }}
-        >
-          Sound {sound ? 'on' : 'off'}
-        </button>
-        <button className="quiet" onClick={onLogout}>
-          Log out
-        </button>
+        <div className="tools">
+          <button
+            className="quiet"
+            onClick={() => {
+              // Browsers only allow audio after a tap.
+              audio.current = sound ? undefined : new AudioContext()
+              if (audio.current) beep(audio.current)
+              setSound(!sound)
+            }}
+          >
+            Sound {sound ? 'on' : 'off'}
+          </button>
+          <button className="quiet" onClick={onLogout}>
+            Log out
+          </button>
+        </div>
       </header>
       {error && <p className="error">{error}</p>}
-      {orders.length === 0 && <p>No open orders.</p>}
+      {orders.length === 0 && <p className="empty">No open orders.</p>}
       <div className="grid">
         {orders.map((o) => (
-          <article key={o.id} className={`card ${o.status.toLowerCase()}`}>
-            <div className="row">
-              <strong className="grow">Table {o.table_code}</strong>
-              <span>{new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-            </div>
+          <article key={o.id} className={`ticket ${o.status.toLowerCase()}`}>
+            <header>
+              <strong>Table {o.table_code}</strong>
+              <span className="num soft">{new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </header>
+            <p className="state">{STATE[o.status]}</p>
             <ul>
               {o.items.map((i, n) => (
                 <li key={n}>
@@ -232,20 +242,19 @@ function Board({ token, restaurantId, onLogout }: { token: string; restaurantId:
               ))}
             </ul>
             {o.notes && <p className="note">{o.notes}</p>}
-            <p>{money(o.total_cents, currency)}</p>
-            <button className="wide" onClick={() => setStatus(o, NEXT[o.status]!.status)}>
+            <button className={o.status === 'PENDING' ? 'wide' : 'wide quiet'} onClick={() => setStatus(o, NEXT[o.status]!.status)}>
               {NEXT[o.status]!.label}
             </button>
             {(o.status === 'PENDING' || o.status === 'ACCEPTED') && (
-              <button className="wide quiet" onClick={() => window.confirm('Cancel this order?') && setStatus(o, 'CANCELLED')}>
-                Cancel
+              <button className="text" onClick={() => window.confirm('Cancel this order?') && setStatus(o, 'CANCELLED')}>
+                Cancel order
               </button>
             )}
           </article>
         ))}
       </div>
       {tables.length > 0 && (
-        <section>
+        <section className="tables">
           <h2>Occupied tables</h2>
           {tables.map((s) => (
             <button key={s.id} className="quiet" onClick={() => closeTable(s)}>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, liveSocket, money, uuid } from './api'
+import { api, liveSocket, money, onColor, uuid } from './api'
 import { type Menu, type MenuItem, type ModifierGroup, type Order, type Scan } from './types'
 
 type Line = {
@@ -20,6 +20,8 @@ const statusText: Record<Order['status'], string> = {
   CANCELLED: 'Cancelled',
 }
 
+const STEPS: Order['status'][] = ['PENDING', 'ACCEPTED', 'PREPARING', 'READY']
+
 const activeGroups = (item: MenuItem) =>
   (item.options_config?.modifier_groups ?? []).filter((g) => g.active !== false)
 
@@ -29,6 +31,7 @@ export function Diner({ qrToken }: { qrToken: string }) {
   const [orders, setOrders] = useState<Order[]>([])
   const [cart, setCart] = useState<Line[]>([])
   const [picking, setPicking] = useState<MenuItem>()
+  const [cartOpen, setCartOpen] = useState(false)
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -45,6 +48,7 @@ export function Diner({ qrToken }: { qrToken: string }) {
         setScan(s)
         document.title = s.restaurant.name
         document.documentElement.style.setProperty('--accent', s.theme.primary_color)
+        document.documentElement.style.setProperty('--on-accent', onColor(s.theme.primary_color))
         setMenu(await api<Menu>(`/public/sessions/${s.session_token}/menu`))
       })
       .catch((e: Error) => setError(e.message))
@@ -111,6 +115,7 @@ export function Diner({ qrToken }: { qrToken: string }) {
         },
       })
       setCart([])
+      setCartOpen(false)
       setNotes('')
       refreshOrders()
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -121,75 +126,94 @@ export function Diner({ qrToken }: { qrToken: string }) {
     }
   }
 
+  const count = cart.reduce((sum, l) => sum + l.quantity, 0)
+
   return (
     <main className="diner">
       <header>
         <h1>{scan.restaurant.name}</h1>
-        <span>Table {scan.table_code}</span>
+        <span className="pill">Table {scan.table_code}</span>
       </header>
 
-      {orders.length > 0 && (
-        <section className="card">
-          <h2>Your table's orders</h2>
-          {orders.map((o) => (
-            <div key={o.id} className="row">
-              <span>{o.items.map((i) => `${i.quantity}× ${i.name_snapshot}`).join(', ')}</span>
-              <strong>{statusText[o.status]}</strong>
+      {orders.map((o) => (
+        <article key={o.id} className="status">
+          <strong>{statusText[o.status]}</strong>
+          <p>{o.items.map((i) => `${i.quantity}× ${i.name_snapshot}`).join(', ')}</p>
+          {STEPS.includes(o.status) && (
+            <div className="steps" aria-hidden="true">
+              {STEPS.map((s, n) => (
+                <i key={s} className={n <= STEPS.indexOf(o.status) ? 'on' : ''} />
+              ))}
             </div>
-          ))}
-        </section>
-      )}
+          )}
+        </article>
+      ))}
 
       {menu.categories.map((c) => (
         <section key={c.id}>
           <h2>{c.name}</h2>
           {c.items.map((item) => (
-            <div key={item.id} className="card row">
+            <div key={item.id} className="item">
               {item.image_url && <img src={item.image_url} alt="" />}
-              <div className="grow">
-                <strong>{item.name}</strong>
+              <div>
+                <h3>{item.name}</h3>
                 {item.description && <p>{item.description}</p>}
-                <span>{money(item.price_cents, currency)}</span>
+                <span className="num">{item.is_available ? money(item.price_cents, currency) : 'Sold out'}</span>
               </div>
-              <button disabled={!item.is_available} onClick={() => add(item)} aria-label={`Add ${item.name}`}>
-                {item.is_available ? 'Add' : 'Sold out'}
-              </button>
+              {item.is_available && (
+                <button className="round" onClick={() => add(item)} aria-label={`Add ${item.name}`}>
+                  +
+                </button>
+              )}
             </div>
           ))}
         </section>
       ))}
 
       {cart.length > 0 && (
-        <section className="card" id="cart">
-          <h2>Your order</h2>
-          {cart.map((l) => (
-            <div key={l.key} className="row">
-              <div className="grow">
-                {l.item.name}
-                {l.label && <p>{l.label}</p>}
-              </div>
-              <button className="quiet" onClick={() => change(l.key, -1)} aria-label={`One less ${l.item.name}`}>
-                −
-              </button>
-              <span>{l.quantity}</span>
-              <button className="quiet" onClick={() => change(l.key, 1)} aria-label={`One more ${l.item.name}`}>
-                +
-              </button>
-            </div>
-          ))}
-          <textarea value={notes} maxLength={500} placeholder="Note for the kitchen" onChange={(e) => setNotes(e.target.value)} />
-          {error && <p className="error">{error}</p>}
-          <button className="wide" disabled={sending} onClick={placeOrder}>
-            {sending ? 'Sending…' : `Place order · ${money(total, currency)}`}
+        <div className="bar">
+          <button className="wide split" onClick={() => setCartOpen(true)}>
+            <span>View order · {count}</span>
+            <span className="num">{money(total, currency)}</span>
           </button>
-          <p>Pay at the counter.</p>
-        </section>
+        </div>
       )}
 
-      {cart.length > 0 && (
-        <a className="bar" href="#cart">
-          View order · {money(total, currency)}
-        </a>
+      {cartOpen && cart.length > 0 && (
+        <div className="sheet" role="dialog" aria-label="Your order">
+          <div>
+            <header>
+              <h2>Your order</h2>
+              <button className="text" onClick={() => setCartOpen(false)}>
+                Close
+              </button>
+            </header>
+            {cart.map((l) => (
+              <div key={l.key} className="line">
+                <div>
+                  {l.item.name}
+                  {l.label && <p>{l.label}</p>}
+                </div>
+                <div className="stepper num">
+                  <button onClick={() => change(l.key, -1)} aria-label={`One less ${l.item.name}`}>
+                    −
+                  </button>
+                  <span>{l.quantity}</span>
+                  <button onClick={() => change(l.key, 1)} aria-label={`One more ${l.item.name}`}>
+                    +
+                  </button>
+                </div>
+              </div>
+            ))}
+            <textarea rows={1} value={notes} maxLength={500} placeholder="Note for the kitchen" onChange={(e) => setNotes(e.target.value)} />
+            {error && <p className="error">{error}</p>}
+            <button className="wide split" disabled={sending} onClick={placeOrder}>
+              <span>{sending ? 'Sending…' : 'Place order'}</span>
+              <span className="num">{money(total, currency)}</span>
+            </button>
+            <p className="foot">Pay at the counter.</p>
+          </div>
+        </div>
       )}
 
       {picking && (
@@ -231,8 +255,10 @@ function Picker({
     else if (now.length < max(g)) setChosen({ ...chosen, [g.id]: [...now, id] })
   }
 
+  const picked = groups.flatMap((g) => g.options.filter((o) => chosen[g.id]?.includes(o.id)))
+  const price = item.price_cents + picked.reduce((sum, o) => sum + o.price_delta, 0)
+
   const submit = () => {
-    const picked = groups.flatMap((g) => g.options.filter((o) => chosen[g.id]?.includes(o.id)))
     const selections = groups
       .filter((g) => chosen[g.id]?.length)
       .map((g) => ({ group_id: g.id, options: chosen[g.id].map((id) => ({ option_id: id, quantity: 1 })) }))
@@ -242,14 +268,20 @@ function Picker({
       quantity: 1,
       selections,
       label: picked.map((o) => o.name).join(', '),
-      unitCents: item.price_cents + picked.reduce((sum, o) => sum + o.price_delta, 0),
+      unitCents: price,
     })
   }
 
   return (
     <div className="sheet" role="dialog" aria-label={item.name}>
       <div>
-        <h2>{item.name}</h2>
+        {item.image_url && <img src={item.image_url} alt="" />}
+        <header>
+          <h2>{item.name}</h2>
+          <button className="text" onClick={onClose}>
+            Close
+          </button>
+        </header>
         {groups.map((g) => (
           <fieldset key={g.id}>
             <legend>
@@ -259,19 +291,17 @@ function Picker({
             {g.options
               .filter((o) => o.active !== false)
               .map((o) => (
-                <label key={o.id}>
+                <label key={o.id} className="option">
                   <input type="checkbox" checked={chosen[g.id]?.includes(o.id) ?? false} onChange={() => toggle(g, o.id)} />
-                  <span className="grow">{o.name}</span>
-                  {o.price_delta !== 0 && <span>+{money(o.price_delta, currency)}</span>}
+                  <span>{o.name}</span>
+                  {o.price_delta !== 0 && <span className="num soft">+{money(o.price_delta, currency)}</span>}
                 </label>
               ))}
           </fieldset>
         ))}
-        <button className="wide" disabled={!valid} onClick={submit}>
-          Add to order
-        </button>
-        <button className="wide quiet" onClick={onClose}>
-          Cancel
+        <button className="wide split" disabled={!valid} onClick={submit}>
+          <span>Add to order</span>
+          <span className="num">{money(price, currency)}</span>
         </button>
       </div>
     </div>
